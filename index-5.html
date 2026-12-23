@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groeicurve LO – per leerling</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#f5f7fa; --card:#ffffff; --ink:#172b3a; --muted:#5d6f7b; --line:#dbe3e9; --grid:#e8edf1;
+    --navy:#12324a; --accent:#126b8c; --sky:#eaf3f8;
+    --band-a:#f3f7fa; --band-b:#eef5ef;
+    --series-tech:#257de0; --series-qty:#f47230;
+    --good:#1b7f5a; --bad:#b8550f;
+    --lv0:#1b7f5a; --lv1:#5aa85f; --lv2:#e0a526; --lv3:#d9614c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      color-scheme: dark;
+      --bg:#121619; --card:#191e22; --ink:#e9eef2; --muted:#9aa8b2; --line:#2c353c; --grid:#262e34;
+      --navy:#9cc7de; --accent:#5fb3d6; --sky:#1f2a31;
+      --band-a:#1c2227; --band-b:#1b241e;
+      --series-tech:#338ced; --series-qty:#e76624;
+      --good:#3cb37e; --bad:#e08a4a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+  header.top{background:linear-gradient(120deg,#12324a,#126b8c);color:#fff;padding:24px 20px 30px}
+  header.top .wrap,main{max-width:1100px;margin:0 auto}
+  header.top h1{margin:0 0 4px;font-size:26px}
+  header.top p{margin:0;opacity:.92;max-width:760px}
+  .privacy{display:inline-block;margin-top:10px;background:rgba(255,255,255,.15);padding:4px 11px;border-radius:999px;font-size:13px}
+  main{padding:0 16px 60px;margin-top:-14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+  .drop{border:2px dashed #9cc3db;border-radius:12px;padding:20px;text-align:center;background:var(--sky);cursor:pointer}
+  .drop.over{border-color:var(--accent)}
+  .drop small{display:block;color:var(--muted)}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  select,input[type=text]{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--card);color:var(--ink)}
+  button{font:inherit;border:0;border-radius:9px;padding:8px 14px;cursor:pointer;background:var(--sky);color:var(--navy);font-weight:600}
+  button.primary{background:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .msg{font-size:14px;padding:9px 12px;border-radius:9px;margin-top:10px;background:#e3f4ec;color:#145c41}
+  .msg.err{background:#fdecea;color:#8c1d18}
+
+  /* rapport */
+  .report{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:18px}
+  .rhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:14px}
+  .rhead h2{margin:0;font-size:28px;color:var(--navy);letter-spacing:-.4px}
+  .rhead .kicker{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  .rhead .meta{text-align:right;font-size:13px;color:var(--muted)}
+  .sport{margin-top:16px;break-inside:avoid}
+  .sport h3{margin:0 0 2px;font-size:18px;color:var(--navy)}
+  .sport .summary{font-size:13.5px;color:var(--muted);margin-bottom:8px}
+  .summary b.up{color:var(--good)} .summary b.down{color:var(--bad)} .summary b.eq{color:var(--muted)}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){.charts{grid-template-columns:1fr}}
+  .chart{border:1px solid var(--line);border-radius:10px;padding:8px 10px 4px;position:relative}
+  .chart .ct{font-size:13px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;gap:8px}
+  .chart .ct span{font-weight:400;color:var(--muted)}
+  .chart svg{width:100%;height:auto;display:block}
+  .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 14px #0002;border-radius:8px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap;z-index:5}
+  .tip strong{font-size:14px;display:block;color:var(--ink)}
+  table.crit{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  table.crit th,table.crit td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  table.crit th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  table.crit td.c{text-align:center;white-space:nowrap}
+  .chip{display:inline-block;min-width:64px;text-align:center;padding:2px 7px;border-radius:999px;color:#fff;font-size:11px;font-weight:600}
+  .chip.na{background:transparent;color:var(--muted);border:1px dashed var(--line);font-weight:400}
+  .now{color:var(--ink);font-size:12px}
+  .note{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);min-height:58px}
+  /* kort rapport */
+  .rhead .year{font-size:14px;color:var(--ink);font-weight:600}
+  .short h4{margin:14px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  table.ov{width:100%;border-collapse:collapse;font-size:13px}
+  table.ov th,table.ov td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+  table.ov th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  table.ov td.sp{font-weight:700;color:var(--navy);white-space:nowrap}
+  table.ov td.spark{width:190px;padding:2px 8px}
+  table.ov td.spark svg{width:180px;height:38px;display:block}
+  table.ov b.up{color:var(--good)} table.ov b.down{color:var(--bad)} table.ov b.eq{color:var(--muted)}
+  table.ov .unit{color:var(--muted)}
+  .legend{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .legend i{display:inline-block;width:16px;height:3px;background:var(--series-tech);vertical-align:middle;border-radius:2px;margin-right:4px}
+  .cangrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+  @media (max-width:760px){.cangrid{grid-template-columns:1fr}}
+  .can{break-inside:avoid}
+  .can h5{margin:0 0 3px;font-size:13.5px;color:var(--navy)}
+  .can ul{list-style:none;margin:0;padding:0}
+  .can li{display:grid;grid-template-columns:auto 1fr;gap:7px;align-items:start;font-size:12.5px;padding:2px 0}
+  .can li .chip{margin-top:1px}
+  .can li .d{color:var(--muted)}
+  .can li .arr{color:var(--good);font-weight:700}
+  #printAll{display:none}
+  .comment{margin-top:16px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:10px 14px 12px;background:var(--card);break-inside:avoid}
+  .comment-h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  .comment-tools{text-transform:none;letter-spacing:0;font-weight:400}
+  .comment-tools button{font-size:12px;padding:3px 8px}
+  .comment-body{font-size:13.5px;line-height:1.55;color:var(--ink);outline:none;border-radius:6px;margin-top:4px}
+  .comment-body:focus{box-shadow:0 0 0 2px var(--sky)}
+  .comment-body p{margin:0 0 7px}
+  .comment-body p:last-child{margin-bottom:0}
+  .comment-sign{margin-top:6px;font-style:italic;color:var(--muted);font-size:13px;text-align:right}
+  button.ghost{background:none;color:var(--muted);font-weight:500}
+  button.ghost:hover{color:var(--accent)}
+
+  @media print{
+    @page{size:A4 portrait;margin:9mm}
+    body{background:#fff;color:#172b3a;font-size:10px}
+    :root{color-scheme:light}
+    header.top,.no-print,.tip{display:none!important}
+    main{padding:0;margin:0;max-width:none}
+    .report{border:0;padding:0;margin:0;border-radius:0;break-after:page;page-break-after:always}
+    .rhead{padding-bottom:6px;margin-bottom:6px}
+    .rhead h2{font-size:20px}
+    .sport{margin-top:7px}
+    .sport h3{font-size:13px}
+    .sport .summary{font-size:9.5px;margin-bottom:4px}
+    .charts{grid-template-columns:1fr 1fr;gap:6px}
+    .chart{padding:3px 6px 0}
+    .chart .ct{font-size:9.5px}
+    .chart svg{height:36mm}
+    table.crit{font-size:8.5px;margin-top:4px}
+    table.crit th,table.crit td{padding:2px 4px}
+    table.crit th{font-size:6.8px}
+    .chip{font-size:7.5px;min-width:48px;padding:1px 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .now{font-size:8px}
+    .note{margin-top:8px;min-height:16mm;font-size:9px}
+    .short h4{margin:7px 0 3px;font-size:9px}
+    .rhead .year{font-size:10.5px}
+    table.ov{font-size:9px}
+    table.ov th,table.ov td{padding:1.5px 5px}
+    table.ov th{font-size:7px}
+    table.ov td.spark{width:44mm;padding:1px 4px}
+    table.ov td.spark svg{width:42mm;height:9mm}
+    .legend{font-size:7.5px}
+    .cangrid{gap:3px 12px}
+    .can h5{font-size:9.5px;margin-bottom:1px}
+    .can li{font-size:8px;gap:4px;padding:0.6px 0}
+    .short .note{min-height:42mm}
+    .comment{margin-top:6px;padding:4px 8px 5px;border-left-width:3px}
+    .comment-h{font-size:8px}
+    .comment-body{font-size:8.6px;line-height:1.42;margin-top:2px}
+    .comment-body p{margin:0 0 3px}
+    .comment-sign{font-size:8.5px;margin-top:2px}
+    .short .comment{margin-top:10px;padding:7px 11px 8px}
+    .short .comment-h{font-size:9px}
+    .short .comment-body{font-size:10px;line-height:1.5}
+    .short .comment-body p{margin:0 0 5px}
+    .report:not(.short) .chart svg{height:25mm}
+    .report:not(.short) .comment-body{font-size:8.2px;line-height:1.36}
+    .report:not(.short) .sport{margin-top:4px}
+    .report:not(.short) table.crit th,.report:not(.short) table.crit td{padding:1.4px 4px}
+    body.print-all #single{display:none}
+    body.print-all #printAll{display:block}
+    svg *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1> Groeicurve LO</h1>
+  <p>Per leerling één doorlopende groeicurve van zijn/haar schoolloopbaan, voor techniek en hoeveelheid, per sport.</p>
+  <span class="privacy"> Alles gebeurt in je eigen browser. Er worden geen gegevens verstuurd.</span>
+</div></header>
+
+<main>
+  <section class="card no-print">
+    <div class="drop" id="drop"><strong>Klik of sleep het resultatenbestand (.xlsx) hierheen</strong>
+      <small>Bladen „Resultaten”, „Rubrieken” en „Hoeveelheden”</small>
+      <input type="file" id="file" accept=".xlsx,.xls" hidden></div>
+    <div id="msg"></div>
+  </section>
+
+  <section class="card no-print" id="controls" hidden>
+    <div class="toolbar">
+      <button id="prev" title="Vorige leerling">◀</button>
+      <select id="student" aria-label="Kies een leerling"></select>
+      <button id="next" title="Volgende leerling">▶</button>
+      <input type="text" id="search" placeholder="Ga naar… (bv. 17)" style="width:150px">
+      <select id="klas" aria-label="Filter op klas"><option value="">Alle klassen</option></select>
+      <select id="mode" aria-label="Soort rapport"><option value="kort">Kort rapport (1 blad)</option><option value="lang">Uitgebreid rapport</option></select>
+      <select id="clen" aria-label="Lengte commentaar"><option value="lang">Commentaar: normaal</option><option value="kort">Commentaar: heel kort</option></select>
+      <input type="text" id="sign" placeholder="Ondertekening, bv. meester Victor" style="width:230px">
+      <span style="flex:1"></span>
+      <button class="primary" id="printOne">🖨 Deze leerling afdrukken</button>
+      <button id="printEvery">Alle leerlingen afdrukken</button>
+    </div>
+    <p class="small muted" style="margin:8px 0 0">Onderaan elk rapport schrijft de pagina zelf een persoonlijke commentaar op basis van de resultaten. Klik in de tekst om hem aan te passen; je wijzigingen worden bewaard. Tip: kies in het afdrukvenster „Opslaan als PDF” om een PDF te maken, met één pagina per leerling.</p>
+  </section>
+
+  <div id="single"></div>
+  <div id="printAll"></div>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const clean = s => String(s??"").trim();
+const fmt = v => v==null ? "–" : String(Math.round(v*10)/10).replace(".", ",");
+const STORE = "groeicurve_lo_v1";
+let DATA = null;
+let MODE = "kort"; try{ MODE = localStorage.getItem("groeicurve_lo_v1_mode") || "kort"; }catch(e){}   // {sports:[], moments:[], students:[]}
+
+/* ================= Inlezen ================= */
+function splitHeader(h){ const p = String(h).split(/\s+[–—-]\s+/); return p.length>=2 ? [clean(p[0]), clean(p.slice(1).join(" – "))] : [null, clean(h)]; }
+function toISO(v){
+  if(v instanceof Date && !isNaN(v)) return new Date(v.getTime()-v.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  if(typeof v==="number"){ const d = XLSX.SSF.parse_date_code(v); return `${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`; }
+  const s = clean(v); let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if(m) return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  return "";
+}
+function parseWorkbook(wb){
+  const sheet = n => { const k = wb.SheetNames.find(x=>norm(x)===n); return k ? XLSX.utils.sheet_to_json(wb.Sheets[k],{header:1,defval:"",blankrows:false}) : null; };
+  const res = sheet("resultaten") || XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",blankrows:false});
+  const rub = sheet("rubrieken") || [], hv = sheet("hoeveelheden") || [];
+  let levels = ["Uitstekend","Goed","Voldoende","Nog niet"];
+  const sports = new Map();
+  const sp = name => { const k = norm(name); if(!sports.has(k)) sports.set(k,{key:k, name, crit:[], qty:[]}); return sports.get(k); };
+  if(rub.length){
+    levels = rub[0].slice(2).map(clean).filter(Boolean);
+    rub.slice(1).forEach(r=>{ if(clean(r[0]) && clean(r[1])) sp(clean(r[0])).crit.push({name:clean(r[1]), key:norm(r[1]), desc: levels.map((_,i)=>clean(r[i+2]))}); });
+  }
+  const lower = {};
+  hv.slice(1).forEach(r=>{ if(clean(r[0])&&clean(r[1])) lower[norm(r[0])+"|"+norm(r[1])] = ["ja","j","x","1","true"].includes(norm(r[3])); });
+
+  const hdr = res[0].map(clean), idx = n => hdr.findIndex(h=>norm(h)===n);
+  const c = {name:idx("leerling"), klas:idx("klas"), lj:idx("leerjaar"), sy:idx("schooljaar"), mom:idx("moment"), date:idx("datum"), abs:idx("afwezig")};
+  if(c.name<0) throw new Error("Geen kolom „Leerling” gevonden in het blad Resultaten.");
+  const cols = [];
+  hdr.forEach((h,i)=>{
+    if(Object.values(c).includes(i) || !h) return;
+    const [sname, rest] = splitHeader(h); if(!sname) return;
+    if(/^techniek\b/i.test(rest)) return;                 // wordt hier zelf berekend
+    const s = sp(sname);
+    const m = rest.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+    const known = s.crit.find(x=>x.key===norm(rest));
+    if(known){ cols.push({i, sk:s.key, type:"crit", key:known.key}); return; }
+    if(m || hv.some(r=>norm(r[0])===s.key && norm(r[1])===norm(rest))){
+      const name = m ? m[1].trim() : rest, unit = m ? m[2].trim() : "";
+      let q = s.qty.find(x=>x.key===norm(name));
+      if(!q){ q = {key:norm(name), name, unit, lower: !!lower[s.key+"|"+norm(name)]}; s.qty.push(q); }
+      cols.push({i, sk:s.key, type:"qty", key:q.key}); return;
+    }
+    s.crit.push({name:rest, key:norm(rest), desc:[]}); cols.push({i, sk:s.key, type:"crit", key:norm(rest)});
+  });
+
+  const moments = new Map(), students = new Map();
+  res.slice(1).forEach(r=>{
+    const name = clean(r[c.name]); if(!name) return;
+    const lj = clean(r[c.lj]) || clean(r[c.sy]) || "?", mom = clean(r[c.mom]) || "", date = c.date>=0 ? toISO(r[c.date]) : "";
+    const mk = norm(lj)+"|"+norm(mom);
+    if(!moments.has(mk)) moments.set(mk,{key:mk, lj, mom, sy:clean(r[c.sy]), date});
+    const M = moments.get(mk); if(date && (!M.date || date<M.date)) M.date = date;
+    if(!students.has(name)) students.set(name,{name, klas:[], data:{}});
+    const st = students.get(name);
+    const k = clean(r[c.klas]); if(k && !st.klas.includes(k)) st.klas.push(k);
+    const absent = c.abs>=0 && ["ja","j","x","1","true"].includes(norm(r[c.abs]));
+    const d = st.data[mk] = {absent, crit:{}, qty:{}};
+    if(absent) return;
+    cols.forEach(col=>{
+      const v = r[col.i]; if(v===""||v==null) return;
+      const n = +String(v).replace(",", "."); if(isNaN(n)) return;
+      ((col.type==="crit" ? d.crit : d.qty)[col.sk] ||= {})[col.key] = n;
+    });
+  });
+  const ms = [...moments.values()].sort((a,b)=>(a.date||"").localeCompare(b.date||"") || a.lj.localeCompare(b.lj));
+  const ss = [...students.values()].sort((a,b)=>a.name.localeCompare(b.name,"nl",{numeric:true}));
+  return { levels, sports:[...sports.values()].filter(s=>s.crit.length||s.qty.length), moments:ms, students:ss };
+}
+
+/* ================= Berekeningen ================= */
+const L = () => DATA.levels.length;
+function techScore(d, sk){                 // gemiddelde niveau omgezet naar /10
+  const vals = Object.values(d?.crit?.[sk] || {}); if(!vals.length) return null;
+  const n = vals.length, Lv = L();
+  return (vals.reduce((a,b)=>a+b,0) - n) / ((Lv-1)*n) * 10;
+}
+function levelIndex(score){ const li = L() - Math.round(score); return Math.max(0, Math.min(L()-1, li)); }  // 0 = hoogste
+function levelColor(li){ const n=L(), map4=["--lv0","--lv1","--lv2","--lv3"], map3=["--lv0","--lv2","--lv3"], map2=["--lv0","--lv3"];
+  const m = n===4?map4:n===3?map3:n===2?map2:null; if(m) return `var(${m[li]})`;
+  return `var(${map4[Math.round(li/(n-1)*3)]})`; }
+
+/* ================= Grafiek (SVG) ================= */
+function monotonePath(pts){
+  if(pts.length<2) return "";
+  const n = pts.length, dx=[], dy=[], m=[], t=[];
+  for(let i=0;i<n-1;i++){ dx[i]=pts[i+1].x-pts[i].x; dy[i]=pts[i+1].y-pts[i].y; m[i]=dy[i]/dx[i]; }
+  t[0]=m[0]; t[n-1]=m[n-2];
+  for(let i=1;i<n-1;i++) t[i] = (m[i-1]*m[i]<=0) ? 0 : (m[i-1]+m[i])/2;
+  for(let i=0;i<n-1;i++){ if(m[i]===0){ t[i]=0; t[i+1]=0; continue; } const a=t[i]/m[i], b=t[i+1]/m[i], h=a*a+b*b; if(h>9){ const s=3/Math.sqrt(h); t[i]=s*a*m[i]; t[i+1]=s*b*m[i]; } }
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for(let i=0;i<n-1;i++){ const h=dx[i]/3; d += ` C${pts[i].x+h},${pts[i].y+t[i]*h} ${pts[i+1].x-h},${pts[i+1].y-t[i+1]*h} ${pts[i+1].x},${pts[i+1].y}`; }
+  return d;
+}
+function niceMax(v){ if(v<=0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for(const k of [1,2,2.5,5,10]) if(k*p>=v) return k*p; return 10*p; }
+
+let chartId = 0;
+/* opts: {values:[number|null], color, yMin, yMax, invert, unit, ticks} */
+function chartSVG(opts){
+  const W=520, H=212, pl=38, pr=14, pt=24, pb=46;
+  const ms = DATA.moments, N = ms.length, pw = W-pl-pr, ph = H-pt-pb;
+  const xs = i => pl + pw*(i+0.5)/N;
+  const ys = v => { const f = (v-opts.yMin)/(opts.yMax-opts.yMin); return pt + (opts.invert ? f : 1-f)*ph; };
+  const id = "c"+(++chartId);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label)}" data-chart="${id}">`;
+  // banden per leerjaar
+  const groups=[]; ms.forEach((m,i)=>{ const g=groups[groups.length-1]; if(g && g.lj===m.lj) g.to=i; else groups.push({lj:m.lj, from:i, to:i}); });
+  groups.forEach((g,gi)=>{
+    const x0 = pl+pw*g.from/N, x1 = pl+pw*(g.to+1)/N;
+    s += `<rect x="${x0}" y="${pt-18}" width="${x1-x0}" height="${ph+18}" fill="var(${gi%2?"--band-b":"--band-a"})"/>`;
+    s += `<text x="${(x0+x1)/2}" y="${pt-6}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--navy)">${esc(g.lj)}</text>`;
+    if(gi>0) s += `<line x1="${x0}" x2="${x0}" y1="${pt-18}" y2="${pt+ph}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>`;
+  });
+  // raster
+  opts.ticks.forEach(v=>{ const y = ys(v);
+    s += `<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>`;
+    s += `<text x="${pl-6}" y="${y+3.5}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(v)}</text>`; });
+  // x-labels + waarde-rij
+  ms.forEach((m,i)=>{
+    s += `<text x="${xs(i)}" y="${pt+ph+15}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(m.mom || m.date)}</text>`;
+    const v = opts.values[i];
+    s += `<text x="${xs(i)}" y="${pt+ph+33}" text-anchor="middle" font-size="12" font-weight="${i===N-1?700:600}" fill="var(--ink)">${v==null?"–":fmt(v)}</text>`;
+  });
+  // curve
+  const pts = opts.values.map((v,i)=>v==null?null:{x:xs(i), y:ys(v), i}).filter(Boolean);
+  if(pts.length>1){
+    const gap = pts.some((p,k)=>k>0 && p.i-pts[k-1].i>1);
+    s += `<path d="${monotonePath(pts)}" fill="none" stroke="${opts.color}" stroke-width="2.5" stroke-linecap="round"/>`;
+  }
+  pts.forEach((p,k)=>{ const last = k===pts.length-1;
+    s += `<circle cx="${p.x}" cy="${p.y}" r="${last?6:4.5}" fill="${opts.color}" stroke="var(--card)" stroke-width="2"/>`; });
+  // hover-zones
+  ms.forEach((m,i)=>{ s += `<rect class="hz" data-i="${i}" x="${pl+pw*i/N}" y="${pt-18}" width="${pw/N}" height="${ph+18}" fill="transparent"/>`; });
+  s += `<line class="xh" x1="0" x2="0" y1="${pt-18}" y2="${pt+ph}" stroke="var(--muted)" stroke-width="1" opacity="0"/>`;
+  s += `</svg>`;
+  return s;
+}
+
+/* ================= Rapport per leerling ================= */
+function deltaTxt(a, b, lower, unit){
+  if(a==null || b==null) return "";
+  const d = b-a, same = Math.abs(d)<0.05, good = lower ? d<0 : d>0;
+  const cls = same ? "eq" : good ? "up" : "down";
+  return ` <b class="${cls}">(${same?"gelijk":(d>0?"+":"−")+fmt(Math.abs(d))+(unit?" "+esc(unit):"")})</b>`;
+}
+function firstLast(vals){ const f = vals.findIndex(v=>v!=null); let l=-1; vals.forEach((v,i)=>{ if(v!=null) l=i; }); return [f<0?null:vals[f], l<0?null:vals[l], f, l]; }
+
+function reportHTML(st){ return MODE==="lang" ? longReportHTML(st) : shortReportHTML(st); }
+
+/* kleine groeicurve over alle jaren (techniek of hoeveelheid) */
+function sparkSVG(vals, color, yMin, yMax, invert){
+  const W=180, H=38, px=5, py=5, N=vals.length, ms=DATA.moments;
+  const xs = i => px + (W-2*px)*(N<2?0.5:i/(N-1));
+  const ys = v => { const f=(v-yMin)/((yMax-yMin)||1); return py + (invert?f:1-f)*(H-2*py); };
+  let s = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  ms.forEach((m,i)=>{ if(i>0 && ms[i-1].lj!==m.lj){ const x=(xs(i-1)+xs(i))/2; s+=`<line x1="${x}" x2="${x}" y1="1" y2="${H-1}" stroke="var(--grid)" stroke-width="1"/>`; } });
+  const pts = vals.map((v,i)=>v==null?null:{x:xs(i),y:ys(v)}).filter(Boolean);
+  if(pts.length>1) s += `<path d="${monotonePath(pts)}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`;
+  pts.forEach((p,k)=>{ const last=k===pts.length-1; s+=`<circle cx="${p.x}" cy="${p.y}" r="${last?3.6:2}" fill="${color}"${last?` stroke="var(--card)" stroke-width="1.2"`:""}/>`; });
+  return s + `</svg>`;
+}
+function shortReportHTML(st){
+  const ms = DATA.moments;
+  // huidig schooljaar = laatste leerjaar waarin deze leerling gegevens heeft
+  let lastI = -1; ms.forEach((m,i)=>{ if(st.data[m.key]) lastI = i; });
+  const curLj = lastI>=0 ? ms[lastI].lj : (ms[ms.length-1]?.lj || "");
+  const yearIdx = ms.map((m,i)=>m.lj===curLj?i:-1).filter(i=>i>=0);
+  const sy = ms[yearIdx[0]]?.sy || "";
+  const inYear = vals => { const v = yearIdx.map(i=>vals[i]); const [a,b,f,l] = firstLast(v); return {a,b,two: f>=0 && l>f}; };
+  const span = [...new Set(ms.filter(m=>st.data[m.key]).map(m=>m.lj))];
+  const klasNu = st.klas[st.klas.length-1] || "";
+  let h = `<article class="report short">
+    <div class="rhead"><div><div class="kicker">Rapport LO</div><h2>${esc(st.name)}</h2></div>
+    <div class="meta"><div class="year">${esc(curLj)}${klasNu?" · "+esc(klasNu):""}${sy?" · "+esc(sy):""}</div>
+    ${span.length>1?`Gevolgd van ${esc(span[0])} tot ${esc(span[span.length-1])}`:""}</div></div>`;
+
+  // overzicht
+  let rowsH = "", cans = "";
+  DATA.sports.forEach(sp=>{
+    const tech = ms.map(m=>techScore(st.data[m.key], sp.key));
+    const hasTech = tech.some(v=>v!=null);
+    const q = sp.qty.map(q=>({q, vals: ms.map(m=>st.data[m.key]?.qty?.[sp.key]?.[q.key] ?? null)})).find(x=>x.vals.some(v=>v!=null));
+    if(!hasTech && !q) return;
+    let spark = "";
+    if(hasTech) spark = sparkSVG(tech, "var(--series-tech)", 0, 10, false);
+    else { const nums=q.vals.filter(v=>v!=null); spark = sparkSVG(q.vals, "var(--series-qty)", Math.min(...nums), Math.max(...nums), q.q.lower); }
+    let techTxt = "–", lvl = "";
+    if(hasTech){ const y = inYear(tech);
+      if(y.b!=null) techTxt = y.two ? `${fmt(y.a)} → <b>${fmt(y.b)}</b><span class="unit">/10</span>${deltaTxt(y.a,y.b,false,"")}` : `<b>${fmt(y.b)}</b><span class="unit">/10</span>`;
+      if(y.b!=null){ const li = levelIndex(y.b/10*(L()-1)+1); lvl = `<span class="chip" style="background:${levelColor(li)}">${esc(DATA.levels[li])}</span>`; } }
+    let qTxt = "–";
+    if(q){ const y = inYear(q.vals), u = q.q.unit?` <span class="unit">${esc(q.q.unit)}</span>`:"";
+      if(y.b!=null) qTxt = `<span class="unit">${esc(q.q.name)}:</span> ` + (y.two ? `${fmt(y.a)} → <b>${fmt(y.b)}</b>${u}${deltaTxt(y.a,y.b,q.q.lower,q.q.unit)}` : `<b>${fmt(y.b)}</b>${u}`); }
+    rowsH += `<tr><td class="sp">${esc(sp.name)}</td><td class="spark">${spark}</td><td>${techTxt}</td><td>${lvl}</td><td>${qTxt}</td></tr>`;
+
+    // wat ik nu kan: laatste niveau per criterium in dit schooljaar
+    if(sp.crit.length && hasTech){
+      const items = sp.crit.map(c=>{
+        const v = yearIdx.map(i=>{ const d=st.data[ms[i].key]; return d && !d.absent ? d.crit?.[sp.key]?.[c.key] ?? null : null; });
+        const [a,b,f,l] = firstLast(v); if(b==null) return "";
+        const li = levelIndex(b), up = l>f && b>a;
+        return `<li><span class="chip" style="background:${levelColor(li)}">${esc(DATA.levels[li])}</span><span><b>${esc(c.name)}</b>${up?` <span class="arr" title="vooruitgang dit schooljaar">↑</span>`:""}${c.desc[li]?` <span class="d">– ${esc(c.desc[li])}</span>`:""}</span></li>`;
+      }).join("");
+      if(items) cans += `<div class="can"><h5>${esc(sp.name)}</h5><ul>${items}</ul></div>`;
+    }
+  });
+  h += `<h4>Overzicht ${esc(curLj)}</h4><table class="ov"><thead><tr><th>Sport</th><th>Groei sinds ${esc(span[0]||"")}</th><th>Techniek dit jaar</th><th>Niveau</th><th>Meting dit jaar</th></tr></thead><tbody>${rowsH}</tbody></table>
+    <div class="legend"><i></i>techniekscore op 10, van ${esc(span[0]||"")} tot nu · begin → einde van het schooljaar</div>`;
+  if(cans) h += `<h4>Wat ik nu kan</h4><div class="cangrid">${cans}</div><div class="legend"><span style="color:var(--good);font-weight:700">↑</span> = vooruitgang tijdens dit schooljaar</div>`;
+  h += commentHTML(st) + `</article>`;
+  return h;
+}
+
+function longReportHTML(st){
+  const ms = DATA.moments;
+  const span = [...new Set(ms.map(m=>m.lj))];
+  let h = `<article class="report">
+    <div class="rhead"><div><div class="kicker">Groeirapport LO</div><h2>${esc(st.name)}</h2></div>
+    <div class="meta">${esc(st.klas.join(" → "))}<br>${esc(span.join(" → "))}</div></div>`;
+  DATA.sports.forEach(sp=>{
+    const tech = ms.map(m=>techScore(st.data[m.key], sp.key));
+    const hasTech = tech.some(v=>v!=null);
+    const qtys = sp.qty.map(q=>({q, vals: ms.map(m=>st.data[m.key]?.qty?.[sp.key]?.[q.key] ?? null)})).filter(x=>x.vals.some(v=>v!=null));
+    if(!hasTech && !qtys.length) return;
+    // samenvatting
+    const parts = [];
+    if(hasTech){ const [a,b] = firstLast(tech); parts.push(`Techniek ${fmt(a)} → <b>${fmt(b)}</b>/10${deltaTxt(a,b,false,"")}`); }
+    qtys.forEach(({q,vals})=>{ const [a,b] = firstLast(vals); parts.push(`${esc(q.name)} ${fmt(a)} → <b>${fmt(b)}</b> ${esc(q.unit)}${deltaTxt(a,b,q.lower,q.unit)}`); });
+    h += `<section class="sport"><h3>${esc(sp.name)}</h3><div class="summary">${parts.join(" &nbsp;·&nbsp; ")}</div><div class="charts">`;
+    if(hasTech){
+      h += `<div class="chart" data-unit="/10" data-name="Techniek"><div class="ct">Techniek <span>score op 10</span></div>${chartSVG({label:`Techniek ${sp.name}`, values:tech, color:"var(--series-tech)", yMin:0, yMax:10, ticks:[0,2.5,5,7.5,10]})}</div>`;
+    }
+    qtys.slice(0, hasTech?1:2).forEach(({q,vals})=>{
+      const nums = vals.filter(v=>v!=null);
+      let yMin, yMax, ticks;
+      if(q.lower){ const lo = Math.min(...nums), hi = Math.max(...nums), pad = Math.max(0.3,(hi-lo)*0.25);
+        yMin = Math.floor((lo-pad)*2)/2; yMax = Math.ceil((hi+pad)*2)/2; const st5=(yMax-yMin)/4; ticks=[0,1,2,3,4].map(k=>yMin+st5*k); }
+      else { yMin = 0; yMax = niceMax(Math.max(...nums)*1.1); ticks=[0,1,2,3,4].map(k=>yMax*k/4); }
+      h += `<div class="chart" data-unit="${esc(q.unit)}" data-name="${esc(q.name)}"><div class="ct">${esc(q.name)} <span>${esc(q.unit)}${q.lower?" · hoger in de grafiek = sneller":""}</span></div>${chartSVG({label:`${q.name} ${sp.name}`, values:vals, color:"var(--series-qty)", yMin, yMax, invert:q.lower, ticks})}</div>`;
+    });
+    h += `</div>`;
+    // criteria-tabel
+    if(sp.crit.length && hasTech){
+      h += `<table class="crit"><thead><tr><th>Criterium</th>${ms.map(m=>`<th class="c">${esc(m.lj.replace(/\s*leerjaar/i," lj"))}<br>${esc(m.mom)}</th>`).join("")}<th>Wat ik nu kan</th></tr></thead><tbody>`;
+      sp.crit.forEach(c=>{
+        let lastLi = null;
+        const cells = ms.map(m=>{ const d = st.data[m.key];
+          if(d?.absent) return `<td class="c"><span class="chip na">afwezig</span></td>`;
+          const v = d?.crit?.[sp.key]?.[c.key]; if(v==null) return `<td class="c"><span class="chip na">–</span></td>`;
+          const li = levelIndex(v); lastLi = li;
+          return `<td class="c"><span class="chip" style="background:${levelColor(li)}">${esc(DATA.levels[li])}</span></td>`; }).join("");
+        const now = lastLi!=null && c.desc[lastLi] ? esc(c.desc[lastLi]) : "";
+        h += `<tr><td><b>${esc(c.name)}</b></td>${cells}<td class="now">${now}</td></tr>`;
+      });
+      h += `</tbody></table>`;
+    }
+    h += `</section>`;
+  });
+  h += commentHTML(st) + `</article>`;
+  return h;
+}
+
+/* ================= Persoonlijke commentaar ================= */
+const CSTORE = STORE + "_commentaar";
+let CSET = { sign:"", length:"lang" };
+let CEDITS = {};   // {naam: {seed:n, text:"..."}}
+try{ CSET = Object.assign(CSET, JSON.parse(localStorage.getItem(CSTORE+"_set")||"{}")); CEDITS = JSON.parse(localStorage.getItem(CSTORE)||"{}"); }catch(e){}
+function saveC(){ try{ localStorage.setItem(CSTORE, JSON.stringify(CEDITS)); localStorage.setItem(CSTORE+"_set", JSON.stringify(CSET)); }catch(e){} }
+
+function hashStr(s){ let h = 2166136261; for(const ch of String(s)){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h>>>0; }
+function rng(seed){ let a = seed>>>0; return ()=>{ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1 | a); t = t + Math.imul(t ^ t>>>7, 61 | t) ^ t; return ((t ^ t>>>14)>>>0) / 4294967296; }; }
+
+/* Beschrijving uit de rubriek ("Springt licht op de voorvoeten.") omzetten naar "je springt licht op de voorvoeten" */
+const NOT_VERB = new Set(["start","sport","punt","tijd","kracht","techniek","houding","afzet","beweging","snelheid","nacht"]);
+function descParts(desc){
+  return String(desc||"").split(/\n+|;\s*/).map(x=>x.replace(/^\s*[-–•*]\s*/,"").replace(/[.\s]+$/,"").trim()).filter(Boolean);
+}
+function toYou(part){
+  const m = part.match(/^(\S+)(.*)$/); if(!m) return null;
+  const w = m[1], wl = w.toLowerCase();
+  const special = {is:"bent", heeft:"hebt", zal:"zult", kan:"kan", wil:"wil", mag:"mag"};
+  if(special[wl]) return "je " + special[wl] + m[2];
+  if(/^[a-zà-ÿ]+t$/i.test(w) && !NOT_VERB.has(wl) && wl.length>2) return "je " + wl + m[2];
+  return null;
+}
+function lc(s){ return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+/* Rubriekzin -> {you:true, text:"je springt licht op de voorvoeten"} of {you:false, text:"juiste beweging"} */
+function youSentence(desc, max=2){
+  const parts = descParts(desc);
+  if(!parts.length) return null;
+  const conv = parts.map(toYou);
+  if(conv[0]){ return {you:true, text: conv.filter(Boolean).slice(0,max).join(" en ")}; }
+  return {you:false, text: lc(parts[0])};
+}
+function sportTip(name){
+  const n = norm(name);
+  if(/touw/.test(n)) return "Een springtouw kost niet veel: een paar minuutjes per dag op de oprit of de speelplaats maakt al een groot verschil.";
+  if(/zwem/.test(n)) return "Ga gerust eens zwemmen met je familie tijdens een vrije zwembeurt; elke baan telt.";
+  if(/atlet|loop|sprint/.test(n)) return "Lopen, springen en spelen in het park of op de speelplaats is de beste training die er is.";
+  if(/bal|voet|basket|hand|korf/.test(n)) return "Een bal tegen een muur gooien en opvangen is een eenvoudige oefening die je overal kunt doen.";
+  if(/turn|gym/.test(n)) return "Rollen, balanceren en springen op een zachte ondergrond kun je ook thuis oefenen.";
+  if(/fiets/.test(n)) return "Elke fietstocht met je familie is extra oefening.";
+  return "Blijf ook buiten de les bewegen, bijvoorbeeld in een sportclub of samen met vrienden.";
+}
+
+/* alle cijfers die de commentaar nodig heeft */
+function analyse(st){
+  const ms = DATA.moments;
+  const present = ms.filter(m=>st.data[m.key]);
+  const ljs = [...new Set(present.map(m=>m.lj))];
+  const absences = present.filter(m=>st.data[m.key].absent).length;
+  const sports = [];
+  DATA.sports.forEach(sp=>{
+    const tech = ms.map(m=>techScore(st.data[m.key], sp.key));
+    const [ta, tb, tf, tl] = firstLast(tech);
+    const qtys = sp.qty.map(q=>{ const vals = ms.map(m=>st.data[m.key]?.qty?.[sp.key]?.[q.key] ?? null); const [a,b,f,l]=firstLast(vals); return {q, a, b, two:l>f, firstLj: f>=0?ms[f].lj:""}; }).filter(x=>x.b!=null);
+    if(tb==null && !qtys.length) return;
+    const crit = sp.crit.map(c=>{
+      const vals = ms.map(m=>{ const d = st.data[m.key]; return d && !d.absent ? d.crit?.[sp.key]?.[c.key] ?? null : null; });
+      const [a,b] = firstLast(vals); if(b==null) return null;
+      return {c, first:a, last:b, gain:b-a, li:levelIndex(b), firstLi:levelIndex(a)};
+    }).filter(Boolean);
+    sports.push({sp, ta, tb, tgain: (tb!=null && tl>tf) ? tb-ta : null, firstLj: tf>=0?ms[tf].lj:"", qtys, crit});
+  });
+  return {ljs, absences, sports};
+}
+
+function genComment(st, seed){
+  const A = analyse(st);
+  const R = rng(hashStr(st.name) + seed*7919);
+  const used = {};
+  const pick = (site, arr) => { const u = used[site] ||= new Set(); let idx = arr.map((_,i)=>i).filter(i=>!u.has(i)); if(!idx.length){ u.clear(); idx = arr.map((_,i)=>i); } const i = idx[Math.floor(R()*idx.length)]; u.add(i); return arr[i]; };
+  const first = st.name;
+  const long = CSET.length !== "kort";
+  if(!A.sports.length) return `Beste ${first}, er zijn nog geen resultaten om te bespreken.`;
+  const gains = A.sports.filter(s=>s.tgain!=null);
+  const avgGain = gains.length ? gains.reduce((a,s)=>a+s.tgain,0)/gains.length : 0;
+  const P = [];
+
+  // 1. opening (één zin)
+  let open;
+  if(avgGain >= 2) open = pick("o1",[`Beste ${first}, wat ben jij gegroeid in de les LO!`, `Dag ${first}, ik ben echt trots op jou: je curves gaan mooi omhoog.`, `Beste ${first}, jouw groeirapport is een plezier om te lezen.`]);
+  else if(avgGain >= 0.7) open = pick("o2",[`Beste ${first}, je bent stap voor stap vooruitgegaan.`, `Dag ${first}, je groeit rustig en zeker, en dat zie je in je curves.`, `Beste ${first}, je hebt goed je best gedaan en dat levert resultaat op.`]);
+  else if(avgGain > -0.5) open = pick("o3",[`Beste ${first}, je houdt je niveau goed vast.`, `Dag ${first}, je resultaten zijn mooi stabiel gebleven.`]);
+  else open = pick("o4",[`Beste ${first}, niet elke meting liep zoals je hoopte, maar je blijft doorzetten en dat vind ik belangrijk.`, `Dag ${first}, je curves gingen niet overal omhoog, maar dat is niet erg: blijf proberen.`]);
+
+  // 2. techniek in één zin + één opvallende meting
+  const techParts = A.sports.filter(s=>s.tgain!=null).map(s=>({s, txt:`${s.sp.name.toLowerCase()} (${fmt(s.ta)} → ${fmt(s.tb)})`}));
+  const upT = techParts.filter(x=>x.s.tgain>=0.4), eqT = techParts.filter(x=>Math.abs(x.s.tgain)<0.4);
+  const list = arr => arr.length<2 ? arr.join("") : arr.slice(0,-1).join(", ")+" en "+arr[arr.length-1];
+  let sportTxt = "";
+  if(long){
+    const t = [];
+    if(upT.length) t.push(pick("t1",[`Je techniekscore (op 10) groeide bij ${list(upT.map(x=>x.txt))}.`, `Je techniek (score op 10) ging vooruit bij ${list(upT.map(x=>x.txt))}.`]));
+    if(eqT.length) t.push(`Bij ${list(eqT.map(x=>x.s.sp.name.toLowerCase()))} hield je je niveau vast.`);
+    // opvallendste meting: grootste relatieve verbetering
+    let bq = null;
+    A.sports.forEach(s=>s.qtys.forEach(x=>{ if(!x.two || !x.a) return; const rel = (x.q.lower ? x.a-x.b : x.b-x.a)/Math.abs(x.a); if(rel>0.05 && (!bq || rel>bq.rel)) bq = {x, rel}; }));
+    if(bq){ const x = bq.x, u = x.q.unit ? " "+x.q.unit : "", d = fmt(Math.abs(x.b-x.a));
+      t.push(x.q.lower ? `Je ${lc(x.q.name)} is ${d}${u} sneller geworden!` : pick("q1",[`Je ${lc(x.q.name)} steeg van ${fmt(x.a)} naar ${fmt(x.b)}${u}!`, `Knap: ${fmt(x.b)}${u} voor ${lc(x.q.name)}, dat is er ${d} meer.`])); }
+    sportTxt = t.join(" ");
+  } else {
+    const g = [...techParts].sort((a,b)=>b.s.tgain-a.s.tgain)[0];
+    if(g && g.s.tgain>=0.4) sportTxt = `Vooral bij ${g.s.sp.name.toLowerCase()} ging je vooruit: van ${fmt(g.s.ta)} naar ${fmt(g.s.tb)} op 10 voor techniek.`;
+  }
+  P.push([open, sportTxt].filter(Boolean).join(" "));
+
+  // 3. één opvallend punt (enkel uitgebreid)
+  if(long){
+    let bestUp = null;
+    A.sports.forEach(s=>s.crit.forEach(c=>{ if(c.gain>=1 && c.li<=1 && (!bestUp || c.gain>bestUp.c.gain)) bestUp = {s, c}; }));
+    if(bestUp){ const ys = youSentence(bestUp.c.c.desc[bestUp.c.li]);
+      if(ys && ys.you) P.push(pick("h1",[`Vooral bij ${lc(bestUp.c.c.name)} ging je vooruit: ${ys.text}.`, `Wat me opviel: ${ys.text}.`, `Mooi om te zien: ${ys.text}.`])); }
+  }
+
+  // 4. één volgende stap
+  const steps = [];
+  A.sports.forEach(s=>s.crit.forEach(c=>{ if(c.li>0) steps.push({s, c}); }));
+  steps.sort((a,b)=>b.c.li-a.c.li || a.c.gain-b.c.gain);
+  const nx = steps[0];
+  if(nx){
+    const target = nx.c.li-1, ys = youSentence(nx.c.c.desc[target<=1 ? target : 0]);
+    const where = `${lc(nx.c.c.name)} bij ${nx.s.sp.name.toLowerCase()}`;
+    P.push(ys && ys.you
+      ? pick("n1",[`Je volgende stap is ${where}: ${ys.text}.`, `Daar werken we nu aan: ${where}. Het doel: ${ys.text}.`])
+      : `Je volgende stap is ${where}, op weg naar niveau ${DATA.levels[target].toLowerCase()}.`);
+  } else P.push("Je haalt overal het hoogste niveau. Daag jezelf gerust uit met moeilijkere variaties!");
+
+  // 5. afsluiting (+ korte vermelding afwezigheid)
+  const close = pick("c1",["Ga zo door!", "Blijf vooral plezier hebben in bewegen!", "Ik kijk al uit naar je volgende curve!", "Blijf je best doen, het loont!"]);
+  P.push((long && A.absences ? `Je miste ${A.absences===1?"één meting":A.absences+" metingen"}, daarom ontbreekt er ${A.absences===1?"een punt":"een paar punten"} in je curve. ` : "") + close);
+  return P.join("\n\n");
+}
+
+function commentHTML(st){
+  const e = CEDITS[st.name] || {};
+  const text = e.text ?? genComment(st, e.seed||0);
+  const sign = CSET.sign.trim();
+  return `<div class="comment" data-student="${esc(st.name)}">
+    <div class="comment-h"><span>Commentaar van je leerkracht</span>
+      <span class="no-print comment-tools">${e.text!=null?'<span class="small muted">aangepast</span> ':''}<button class="ghost" data-regen title="Andere formulering">↻ Andere formulering</button>${e.text!=null?'<button class="ghost" data-reset title="Terug naar automatische tekst">Herstel</button>':''}</span></div>
+    <div class="comment-body" contenteditable="true" spellcheck="true">${text.split(/\n\n+/).map(p=>`<p>${esc(p)}</p>`).join("")}</div>
+    ${sign?`<div class="comment-sign">${esc(sign)}</div>`:""}
+  </div>`;
+}
+function wireComment(root){
+  root.querySelectorAll(".comment").forEach(box=>{
+    const name = box.dataset.student, body = box.querySelector(".comment-body");
+    body.addEventListener("input", ()=>{ (CEDITS[name] ||= {}).text = [...body.querySelectorAll("p")].map(p=>p.innerText.trim()).filter(Boolean).join("\n\n") || body.innerText.trim(); saveC(); });
+    box.querySelector("[data-regen]")?.addEventListener("click", ()=>{ const e = CEDITS[name] ||= {}; e.seed = (e.seed||0)+1; delete e.text; saveC(); show(name); });
+    box.querySelector("[data-reset]")?.addEventListener("click", ()=>{ const e = CEDITS[name] ||= {}; delete e.text; saveC(); show(name); });
+  });
+}
+
+/* ================= Interactie ================= */
+function wireCharts(root){
+  const tip = $("#tip");
+  root.querySelectorAll(".chart").forEach(box=>{
+    const svg = box.querySelector("svg"), xh = svg.querySelector(".xh");
+    svg.querySelectorAll(".hz").forEach(z=>{
+      const show = ev => {
+        const i = +z.dataset.i, m = DATA.moments[i];
+        const valTxt = svg.querySelectorAll("text")[0] && [...svg.querySelectorAll("text")].filter(t=>+t.getAttribute("font-size")===12)[i].textContent;
+        const x = +z.getAttribute("x") + +z.getAttribute("width")/2;
+        xh.setAttribute("x1",x); xh.setAttribute("x2",x); xh.setAttribute("opacity","0.6");
+        tip.replaceChildren();
+        const strong = document.createElement("strong"); strong.textContent = valTxt + (valTxt!=="–" && box.dataset.unit ? (box.dataset.unit.startsWith("/")?"":" ") + box.dataset.unit : "");
+        const sub = document.createElement("div"); sub.textContent = `${box.dataset.name} · ${m.lj} · ${m.mom}${m.date?" ("+m.date.split("-").reverse().join("/")+")":""}`;
+        tip.append(strong, sub); tip.style.display="block";
+        const r = svg.getBoundingClientRect(), px = r.left + x/520*r.width + window.scrollX;
+        tip.style.left = Math.min(px+12, window.scrollX+document.documentElement.clientWidth-tip.offsetWidth-8)+"px";
+        tip.style.top = (r.top + window.scrollY + 10)+"px";
+      };
+      z.addEventListener("pointermove", show); z.addEventListener("pointerenter", show);
+      z.addEventListener("pointerleave", ()=>{ tip.style.display="none"; xh.setAttribute("opacity","0"); });
+    });
+  });
+}
+function visibleStudents(){ const k = $("#klas").value; return DATA.students.filter(s=>!k || s.klas.includes(k)); }
+function show(name){
+  const st = DATA.students.find(s=>s.name===name) || visibleStudents()[0]; if(!st) return;
+  $("#student").value = st.name;
+  $("#single").innerHTML = reportHTML(st); wireCharts($("#single")); wireComment($("#single"));
+  try{ localStorage.setItem(STORE+"_sel", st.name); }catch(e){}
+}
+function fillControls(){
+  const klassen = [...new Set(DATA.students.flatMap(s=>s.klas))].sort((a,b)=>a.localeCompare(b,"nl",{numeric:true}));
+  $("#klas").innerHTML = `<option value="">Alle klassen</option>` + klassen.map(k=>`<option>${esc(k)}</option>`).join("");
+  fillStudents();
+  $("#controls").hidden = false;
+}
+function fillStudents(){
+  const list = visibleStudents();
+  $("#student").innerHTML = list.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}${s.klas.length?" ("+esc(s.klas.join(" → "))+")":""}</option>`).join("");
+}
+function step(d){ const list = visibleStudents(), i = list.findIndex(s=>s.name===$("#student").value); const n = list[(i+d+list.length)%list.length]; if(n) show(n.name); }
+
+async function loadFile(f){
+  try{
+    const buf = new Uint8Array(await f.arrayBuffer());
+    const wb = XLSX.read(buf, {type:"array", cellDates:true});
+    DATA = parseWorkbook(wb);
+    try{ localStorage.setItem(STORE, JSON.stringify(DATA)); }catch(e){}
+    $("#msg").innerHTML = `<div class="msg">${esc(f.name)}: ${DATA.students.length} leerlingen, ${DATA.moments.length} evaluatiemomenten, sporten: ${esc(DATA.sports.map(s=>s.name).join(", "))}.</div>`;
+    fillControls(); show(DATA.students[0]?.name);
+  }catch(e){ console.error(e); $("#msg").innerHTML = `<div class="msg err">${esc(e.message || "Kon het bestand niet lezen.")}</div>`; }
+}
+
+const drop = $("#drop"), fi = $("#file");
+drop.onclick = ()=>fi.click();
+fi.onchange = e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); fi.value=""; };
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop", e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
+$("#student").onchange = e=>show(e.target.value);
+$("#mode").value = MODE;
+$("#mode").onchange = e=>{ MODE = e.target.value; try{ localStorage.setItem(STORE+"_mode", MODE); }catch(_){} show($("#student").value); };
+$("#clen").value = CSET.length; $("#sign").value = CSET.sign;
+$("#clen").onchange = e=>{ CSET.length = e.target.value; saveC(); show($("#student").value); };
+$("#sign").addEventListener("input", e=>{ CSET.sign = e.target.value; saveC(); });
+$("#sign").addEventListener("change", ()=>show($("#student").value));
+$("#prev").onclick = ()=>step(-1); $("#next").onclick = ()=>step(1);
+$("#klas").onchange = ()=>{ fillStudents(); show(visibleStudents()[0]?.name); };
+$("#search").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; const q = norm(e.target.value);
+  const list = visibleStudents(); const hit = list.find(s=>norm(s.name)===q || norm(s.name).endsWith(" "+q)) || list.find(s=>norm(s.name).includes(q)); if(hit) show(hit.name); });
+document.addEventListener("keydown", e=>{ if(!DATA || ["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName) || document.activeElement.isContentEditable) return; if(e.key==="ArrowRight") step(1); if(e.key==="ArrowLeft") step(-1); });
+$("#printOne").onclick = ()=>{ document.body.classList.remove("print-all"); window.print(); };
+$("#printEvery").onclick = ()=>{
+  $("#printAll").innerHTML = visibleStudents().map(reportHTML).join("");
+  document.body.classList.add("print-all");
+  setTimeout(()=>window.print(), 50);
+};
+window.addEventListener("afterprint", ()=>{ document.body.classList.remove("print-all"); $("#printAll").innerHTML=""; });
+
+try{ const saved = JSON.parse(localStorage.getItem(STORE)||"null"); if(saved && saved.students){ DATA = saved; fillControls(); show(localStorage.getItem(STORE+"_sel")); } }catch(e){}
+</script>
+</body>
+</html>
